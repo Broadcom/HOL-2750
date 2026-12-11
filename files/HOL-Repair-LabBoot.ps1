@@ -12,7 +12,7 @@ Supervisor packages. Optional kubeconfigs are used only for readiness checks.
 param(
     [string]$VCenter = 'vcenter.lab.local',
     [string]$Cluster = 'Cluster-01',
-    [string]$Username = 'administrator@vsphere.local',
+    [string]$Username = 'administrator@wld.sso',
     [string]$PasswordFile = '/home/holuser/Desktop/PASSWORD.txt',
     [pscredential]$Credential,
     [switch]$RepairHA = $true,
@@ -138,3 +138,4 @@ try {
 } finally {
     if ($server) { Disconnect-VIServer -Server $server -Confirm:$false }
 }
+
