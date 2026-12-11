@@ -10,8 +10,8 @@ Supervisor packages. Optional kubeconfigs are used only for readiness checks.
 #>
 [CmdletBinding()]
 param(
-    [string]$VCenter = 'vc-wld01-a.site-a.vcf.lab',
-    [string]$Cluster = 'cluster-wld01-01a ',
+    [string]$VCenter = 'vcenter.lab.local',
+    [string]$Cluster = 'Cluster-01',
     [string]$Username = 'administrator@vsphere.local',
     [string]$PasswordFile = '/home/holuser/Desktop/PASSWORD.txt',
     [pscredential]$Credential,
@@ -21,7 +21,7 @@ param(
     [string]$WorkloadKubeconfig,
     [ValidateRange(30,3600)][int]$TimeoutSeconds = 600,
     [ValidateRange(5,60)][int]$PollSeconds = 20,
-    [string]$ReportPath = (Join-Path $PWD ("lab-boot-{0}.json" -f (Get-Date -Format 'yyyyMMddTHHmmss')))
+    [string]$ReportPath = (Join-Path '/hol' ("lab-boot-{0}.json" -f (Get-Date -Format 'yyyyMMddTHHmmss')))
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'BootHealth.Policy.psm1') -Force
@@ -47,7 +47,13 @@ function Get-HostSnapshot {
         [pscustomobject]@{Host=$_.Name;Id=$_.MoRef.Value;Connection=[string]$_.Runtime.ConnectionState;Maintenance=$_.Runtime.InMaintenanceMode;HA=[string]$_.Runtime.DasHostState.State;Issues=@($_.ConfigIssue | ForEach-Object FullFormattedMessage)}
     })
 }
-function Save-Report { $report | ConvertTo-Json -Depth 25 | Set-Content -LiteralPath $ReportPath }
+function Save-Report {
+    $reportDir = Split-Path -Path $ReportPath -Parent
+    if ($reportDir -and !(Test-Path -LiteralPath $reportDir)) {
+        New-Item -ItemType Directory -Path $reportDir -Force | Out-Null
+    }
+    $report | ConvertTo-Json -Depth 25 | Set-Content -LiteralPath $ReportPath
+}
 function Get-KubeHealth([string]$Path, [string]$Label) {
     $nodesText = & kubectl --kubeconfig $Path --request-timeout=20s get nodes -o json
     if ($LASTEXITCODE -ne 0) { throw "$Label node query failed." }
