@@ -10,8 +10,8 @@ Supervisor packages. Optional kubeconfigs are used only for readiness checks.
 #>
 [CmdletBinding()]
 param(
-    [string]$VCenter = 'vcenter.lab.local',
-    [string]$Cluster = 'Cluster-01',
+    [string]$VCenter = 'vc-wld01-a.site-a.vcf.lab',
+    [string]$Cluster = 'cluster-wld01-01a',
     [string]$Username = 'administrator@wld.sso',
     [string]$PasswordFile = '/home/holuser/Desktop/PASSWORD.txt',
     [pscredential]$Credential,
@@ -138,4 +138,5 @@ try {
 } finally {
     if ($server) { Disconnect-VIServer -Server $server -Confirm:$false }
 }
+
 
