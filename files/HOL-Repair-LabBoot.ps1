@@ -1,10 +1,11 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-Audit a nested vSAN lab after startup; optionally repair uninitialized HA agents.
+Audit a nested vSAN lab after startup; optionally reconfigure HA agents on all cluster hosts.
 .DESCRIPTION
 Run once per vCenter/cluster. Default is read-only. -RepairHA permits only the
-HostSystem.ReconfigureHostForDAS_Task operation, sequentially, after storage gates.
+HostSystem.ReconfigureHostForDAS_Task operation, sequentially across all hosts
+with a 30-second pause between hosts, after storage gates.
 Does not restart hosts/management services, toggle HA/DRS, delete VMs, or alter
 Supervisor packages. Optional kubeconfigs are used only for readiness checks.
 #>
@@ -13,7 +14,7 @@ param(
     [string]$VCenter = 'vc-wld01-a.site-a.vcf.lab',
     [string]$Cluster = 'cluster-wld01-01a',
     [string]$Username = 'administrator@wld.sso',
-    [string]$PasswordFile = '/home/holuser/Desktop/PASSWORD.txt',
+    [string]$PasswordFile = '/lmchol/home/holuser/Desktop/PASSWORD.txt',
     [pscredential]$Credential,
     [switch]$RepairHA = $true,
     [switch]$Insecure = $true,
@@ -21,7 +22,7 @@ param(
     [string]$WorkloadKubeconfig,
     [ValidateRange(30,3600)][int]$TimeoutSeconds = 600,
     [ValidateRange(5,60)][int]$PollSeconds = 20,
-    [string]$ReportPath = (Join-Path '/hol' ("lab-boot-{0}.json" -f (Get-Date -Format 'yyyyMMddTHHmmss')))
+    [string]$ReportPath = (Join-Path '/lmchol/hol' ("lab-boot-{0}.json" -f (Get-Date -Format 'yyyyMMddTHHmmss')))
 )
 $ErrorActionPreference = 'Stop'
 Import-Module (Join-Path $PSScriptRoot 'BootHealth.Policy.psm1') -Force
@@ -93,13 +94,13 @@ try {
         Assert-BootRepairStorage -ObjectHealth $objects -Resync $resync -DatastoresAccessible $accessible
     }
     if ($RepairHA) {
-        if (@($initial | Where-Object { $_.HA -notin @('master','connectedToMaster','uninitialized') }).Count) { throw 'Unexpected HA state: inspect networking and agents before repair.' }
-        foreach ($hostState in $initial) {
+        for ($i = 0; $i -lt $initial.Count; $i++) {
+            $hostState = $initial[$i]
             $hostView = Get-View -Server $server -Id "HostSystem-$($hostState.Id)" -Property Name,Runtime.DasHostState
-            if ($hostView.Runtime.DasHostState.State -ne 'uninitialized') { continue }
-            Write-Host "Reconfiguring HA: $($hostState.Host)"
+            $currentHaState = [string]$hostView.Runtime.DasHostState.State
+            Write-Host "Reconfiguring HA on $($hostState.Host) (current state: $currentHaState)"
             $task = Get-View -Server $server -Id ($hostView.ReconfigureHostForDAS_Task())
-            $report.Actions += [pscustomobject]@{Host=$hostState.Host;Operation='ReconfigureHostForDAS_Task';Task=$task.MoRef.Value}
+            $report.Actions += [pscustomobject]@{Host=$hostState.Host;PreviousHAState=$currentHaState;Operation='ReconfigureHostForDAS_Task';Task=$task.MoRef.Value}
             Save-Report
             $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
             while ($task.Info.State -in @('queued','running')) {
@@ -108,6 +109,10 @@ try {
                 $task.UpdateViewData('Info')
             }
             if ($task.Info.State -ne 'success') { throw "HA task failed: $($task.Info.Error.LocalizedMessage)" }
+            if ($i -lt ($initial.Count - 1)) {
+                Write-Host "Waiting 30 seconds before next host..."
+                Start-Sleep -Seconds 30
+            }
         }
     }
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -138,5 +143,3 @@ try {
 } finally {
     if ($server) { Disconnect-VIServer -Server $server -Confirm:$false }
 }
-
-
