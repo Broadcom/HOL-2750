@@ -2,6 +2,7 @@ import argparse
 import sys
 import time
 import requests
+import urllib3
 
 TARGETS = [
     {"url": "https://kibana.site-a.vcf.lab", "expected_text": "Elastic"},
@@ -11,10 +12,11 @@ TARGETS = [
     {"url": "https://harbor-01a.site-a.vcf.lab/", "expected_text": "Harbor"},
 ]
 
-INITIAL_WAIT_SECONDS = 180       # 5-minute startup delay
+INITIAL_WAIT_SECONDS = 300       # 5-minute startup delay
 WAIT_LOG_INTERVAL_SECONDS = 30   # Echo remaining time every 30 seconds
-CHECK_INTERVAL_SECONDS = 20
+CHECK_INTERVAL_SECONDS = 10
 REQUEST_TIMEOUT_SECONDS = 5
+IGNORE_SSL_ERRORS = True         # Bypass self-signed / internal CA certificate checks
 
 
 def format_duration(seconds):
@@ -61,7 +63,11 @@ def check_url(target, verbose=False):
     expected_texts = target["expected_text"]
 
     try:
-        response = requests.get(url, timeout=REQUEST_TIMEOUT_SECONDS)
+        response = requests.get(
+            url,
+            timeout=REQUEST_TIMEOUT_SECONDS,
+            verify=not IGNORE_SSL_ERRORS,
+        )
 
         if verbose:
             print(f"\n--- Response body for {url} ---")
@@ -103,6 +109,10 @@ def parse_args():
 
 def main():
     args = parse_args()
+
+    if IGNORE_SSL_ERRORS:
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
     pending = [normalize_target(entry) for entry in TARGETS]
 
     if args.test:
