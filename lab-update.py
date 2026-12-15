@@ -3,13 +3,6 @@ import sys
 import time
 import requests
 
-#TARGETS = [
-#    "https://httpbin.org/status/200",
-#    {"url": "https://example.com", "expected_text": "Example Domain"},
-#    {"url": "https://example.com/dashboard", "expected_text": ["Welcome", "Status: Active"]},
-#    {"url": "https://httpbin.org/status/204", "status": 204},
-#
-
 TARGETS = [
     {"url": "https://kibana.site-a.vcf.lab", "expected_text": "Elastic"},
     {"url": "https://grafana.site-a.vcf.lab/login", "expected_text": "Documentation"},
@@ -18,8 +11,33 @@ TARGETS = [
     {"url": "https://harbor-01a.site-a.vcf.lab/", "expected_text": "Harbor"},
 ]
 
-CHECK_INTERVAL_SECONDS = 10
+INITIAL_WAIT_SECONDS = 300       # 5-minute startup delay
+WAIT_LOG_INTERVAL_SECONDS = 30   # Echo remaining time every 30 seconds
+CHECK_INTERVAL_SECONDS = 20
 REQUEST_TIMEOUT_SECONDS = 5
+
+
+def format_duration(seconds):
+    mins, secs = divmod(int(seconds), 60)
+    return f"{mins}m {secs:02d}s" if mins else f"{secs}s"
+
+
+def initial_wait(total_seconds, log_interval):
+    print(f"Waiting {format_duration(total_seconds)} before starting URL checks...", flush=True)
+    end_time = time.monotonic() + total_seconds
+
+    while True:
+        remaining = end_time - time.monotonic()
+        if remaining <= 0:
+            break
+
+        time.sleep(min(log_interval, remaining))
+
+        remaining = max(0, round(end_time - time.monotonic()))
+        if remaining > 0:
+            print(f"  {format_duration(remaining)} remaining...", flush=True)
+
+    print("Initial wait complete. Starting checks.", flush=True)
 
 
 def normalize_target(entry):
@@ -71,6 +89,11 @@ def parse_args():
         help="Run a single check against all URLs and exit without looping.",
     )
     parser.add_argument(
+        "--no-wait",
+        action="store_true",
+        help="Skip the initial 5-minute wait before checking URLs.",
+    )
+    parser.add_argument(
         "-v", "--verbose",
         action="store_true",
         help="Print the full response.text HTML for each checked URL.",
@@ -83,33 +106,35 @@ def main():
     pending = [normalize_target(entry) for entry in TARGETS]
 
     if args.test:
-        print(f"Running in TEST mode ({len(pending)} URL(s))...\n")
+        print(f"Running in TEST mode ({len(pending)} URL(s))...\n", flush=True)
+    elif not args.no_wait and INITIAL_WAIT_SECONDS > 0:
+        initial_wait(INITIAL_WAIT_SECONDS, WAIT_LOG_INTERVAL_SECONDS)
 
     while pending:
         still_failing = []
         if not args.test:
-            print(f"\nChecking {len(pending)} URL(s)...")
+            print(f"\nChecking {len(pending)} URL(s)...", flush=True)
 
         for target in pending:
             success, message = check_url(target, verbose=args.verbose)
             status_label = "PASS" if success else "FAIL"
-            print(f"  [{status_label}] {target['url']} -> {message}")
+            print(f"  [{status_label}] {target['url']} -> {message}", flush=True)
 
             if not success:
                 still_failing.append(target)
 
         if args.test:
             passed = len(pending) - len(still_failing)
-            print(f"\nTest complete: {passed}/{len(pending)} passed.")
+            print(f"\nTest complete: {passed}/{len(pending)} passed.", flush=True)
             sys.exit(0 if not still_failing else 1)
 
         pending = still_failing
 
         if pending:
-            print(f"Retrying {len(pending)} failed URL(s) in {CHECK_INTERVAL_SECONDS}s...")
+            print(f"Retrying {len(pending)} failed URL(s) in {CHECK_INTERVAL_SECONDS}s...", flush=True)
             time.sleep(CHECK_INTERVAL_SECONDS)
 
-    print("\nAll URLs reported successfully!")
+    print("\nAll URLs reported successfully!", flush=True)
 
 
 if __name__ == "__main__":
