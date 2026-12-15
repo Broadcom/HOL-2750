@@ -12,7 +12,7 @@ TARGETS = [
     {"url": "https://harbor-01a.site-a.vcf.lab/", "expected_text": "Harbor"},
 ]
 
-INITIAL_WAIT_SECONDS = 300       # 5-minute startup delay
+INITIAL_WAIT_SECONDS = 180       # 3-minute startup delay
 WAIT_LOG_INTERVAL_SECONDS = 30   # Echo remaining time every 30 seconds
 CHECK_INTERVAL_SECONDS = 10
 REQUEST_TIMEOUT_SECONDS = 5
