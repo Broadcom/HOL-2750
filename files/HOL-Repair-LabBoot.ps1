@@ -110,8 +110,8 @@ try {
             }
             if ($task.Info.State -ne 'success') { throw "HA task failed: $($task.Info.Error.LocalizedMessage)" }
             if ($i -lt ($initial.Count - 1)) {
-                Write-Host "Waiting 50 seconds before next host..."
-                Start-Sleep -Seconds 50
+                Write-Host "Waiting 70 seconds before next host..."
+                Start-Sleep -Seconds 70
             }
         }
     }
@@ -143,4 +143,5 @@ try {
 } finally {
     if ($server) { Disconnect-VIServer -Server $server -Confirm:$false }
 }
+
 
