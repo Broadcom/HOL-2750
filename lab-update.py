@@ -14,7 +14,7 @@ TARGETS = [
 
 INITIAL_WAIT_SECONDS = 180       # 3-minute startup delay
 WAIT_LOG_INTERVAL_SECONDS = 30   # Echo remaining time every 30 seconds
-CHECK_INTERVAL_SECONDS = 10
+CHECK_INTERVAL_SECONDS = 45
 REQUEST_TIMEOUT_SECONDS = 5
 IGNORE_SSL_ERRORS = True         # Bypass self-signed / internal CA certificate checks
 
